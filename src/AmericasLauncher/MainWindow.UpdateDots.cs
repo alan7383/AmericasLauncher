@@ -14,6 +14,7 @@ namespace AmericasLauncher;
 public partial class MainWindow
 {
     private readonly Dictionary<CnfRunner, string?> _cnfLatestByRunner = new();
+    private readonly Dictionary<CnfRunner, bool> _cnfHasUpdateByRunner = new();
 
     private static string CnfFolderFor(CnfRunner runner) => runner switch
     {
@@ -38,6 +39,7 @@ public partial class MainWindow
         var latest = _cnfLatestByRunner.GetValueOrDefault(runner);
         var installed = CnfTagFor(runner);
         return latest != null && !string.IsNullOrEmpty(installed)
+            && _cnfHasUpdateByRunner.GetValueOrDefault(runner)
             && !string.Equals(installed, latest, StringComparison.OrdinalIgnoreCase)
             && CnfFilesPresentIn(CnfFolderFor(runner));
     }
@@ -55,13 +57,17 @@ public partial class MainWindow
                 CnfActive = runner;   // the fetch helpers work on the active runner
                 _cnfLatestTag = null;
                 _cnfLatestUrl = null;
+                _cnfLatestUpdateUrl = null;
+                _cnfLatestIsNewer = false;
                 if (!CnfFilesPresentIn(CnfFolderFor(runner)))
                 {
                     _cnfLatestByRunner[runner] = null;
+                    _cnfHasUpdateByRunner[runner] = false;
                     continue;
                 }
                 var ok = await (runner == CnfRunner.Original ? CnfFetchLatestAsync() : CommunityFetchLatestAsync());
                 _cnfLatestByRunner[runner] = ok ? _cnfLatestTag : null;
+                _cnfHasUpdateByRunner[runner] = ok && _cnfLatestIsNewer;
             }
         }
         finally
@@ -69,6 +75,8 @@ public partial class MainWindow
             CnfActive = saved;
             _cnfLatestTag = null;
             _cnfLatestUrl = null;
+            _cnfLatestUpdateUrl = null;
+            _cnfLatestIsNewer = false;
             _cnfNote = null;   // the error text of a failed check is not shown on the page
             _cnfBusy = false;
             UpdateCnfState();

@@ -201,9 +201,10 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Finds the newest stable release that has a downloadable zip and keeps its tag and download.
-    /// Prereleases (release candidates, test builds) are skipped, so Install last and the update dot never offer one;
-    /// Install old still lists them. Only when no stable release has a zip is the newest prerelease used.
+    /// Finds the target release that has a downloadable zip and keeps its tag, download and update state.
+    /// Stable and fresh installs skip prereleases (unless no stable release has a zip). When the currently
+    /// installed tag is already a prerelease (e.g. an RC or Windows AMD test build), newer prereleases are
+    /// followed until a stable release reaches or passes them, and older stable releases are never offered.
     /// </summary>
     private async Task<bool> CommunityFetchLatestAsync()
     {
@@ -212,30 +213,36 @@ public partial class MainWindow
             var releases = await GetCommunityApiAsync(CnfActive, "releases?per_page=30");
             if (releases.ValueKind == JsonValueKind.Array)
             {
-                JsonElement? chosen = null;
-                var chosenUrl = "";
+                var all = new List<CnfReleaseInfo>();
+                var downloadable = new List<CnfReleaseInfo>();
                 foreach (var release in releases.EnumerateArray())
                 {
-                    var url = CommunityDownloadUrl(CnfActive, release, SelectedCommunityPlatform);
-                    if (url.Length == 0) continue;
+                    var tag = JsonText(release, "tag_name");
+                    if (tag.Length == 0) continue;
                     var pre = release.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True;
-                    if (!pre)
-                    {
-                        chosen = release;
-                        chosenUrl = url;
-                        break;
-                    }
-                    if (chosen == null)
-                    {
-                        chosen = release;
-                        chosenUrl = url;
-                    }
+                    DateTimeOffset? published = DateTimeOffset.TryParse(
+                        JsonText(release, "published_at"),
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.RoundtripKind,
+                        out var parsedDate)
+                        ? parsedDate
+                        : null;
+                    var url = CommunityDownloadUrl(CnfActive, release, SelectedCommunityPlatform);
+                    var updateUrl = url.Length > 0 && CnfActive == CnfRunner.Community
+                        ? CommunityUpdateUrl(release, url)
+                        : null;
+                    var info = new CnfReleaseInfo(tag, pre, published, url, updateUrl);
+                    all.Add(info);
+                    if (url.Length > 0) downloadable.Add(info);
                 }
-                if (chosen is { } found)
+
+                var selection = CnfReleaseSelector.SelectLatest(downloadable, CnfActiveTag, all);
+                if (selection != null)
                 {
-                    _cnfLatestTag = JsonText(found, "tag_name");
-                    _cnfLatestUrl = chosenUrl;
-                    _cnfLatestUpdateUrl = CnfActive == CnfRunner.Community ? CommunityUpdateUrl(found, chosenUrl) : null;
+                    _cnfLatestTag = selection.Selected.Tag;
+                    _cnfLatestUrl = selection.Selected.DownloadUrl;
+                    _cnfLatestUpdateUrl = selection.Selected.UpdateUrl;
+                    _cnfLatestIsNewer = selection.IsUpdateAvailable;
                     return true;
                 }
             }
@@ -246,6 +253,7 @@ public partial class MainWindow
             _cnfLatestTag = null;
             _cnfLatestUrl = null;
             _cnfLatestUpdateUrl = null;
+            _cnfLatestIsNewer = false;
             _cnfNote = CnfReadError("Could not read the community releases", ex);
             return false;
         }

@@ -42,6 +42,8 @@ public partial class MainWindow
     private string? _cnfLatestUrl;
     /// <summary>The UPDATE zip of the newest Community CNF-Larp release, null when it has none.</summary>
     private string? _cnfLatestUpdateUrl;
+    /// <summary>True when _cnfLatestTag is strictly newer than CnfActiveTag.</summary>
+    private bool _cnfLatestIsNewer;
     private Action<string>? _cnfSend;
     private CancellationTokenSource? _cnfCts;
     private readonly ConcurrentQueue<string> _cnfLogQueue = new();
@@ -154,7 +156,8 @@ public partial class MainWindow
             }
         }
         var installed = CnfInstalled;
-        var hasUpdate = _cnfLatestTag != null && installed && !string.IsNullOrEmpty(CnfActiveTag) && !string.Equals(CnfActiveTag, _cnfLatestTag, StringComparison.OrdinalIgnoreCase);
+        var hasUpdate = _cnfLatestTag != null && installed && !string.IsNullOrEmpty(CnfActiveTag)
+            && _cnfLatestIsNewer && !string.Equals(CnfActiveTag, _cnfLatestTag, StringComparison.OrdinalIgnoreCase);
 
         if (_cnfNote != null) CnfStatusText.Text = _cnfNote;
         else if (_cnfBusy) CnfStatusText.Text = "Working...";
@@ -206,14 +209,23 @@ public partial class MainWindow
             var tag = JsonText(release, "tag_name");
             var url = CnfAssetUrl(release);
             if (tag.Length == 0 || url.Length == 0) throw new InvalidOperationException($"the newest release has no {CnfZipName}.");
+            DateTimeOffset? published = DateTimeOffset.TryParse(
+                JsonText(release, "published_at"),
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out var parsedDate)
+                ? parsedDate
+                : null;
             _cnfLatestTag = tag;
             _cnfLatestUrl = url;
+            _cnfLatestIsNewer = CnfReleaseSelector.IsUpdateAvailable(CnfActiveTag, new CnfReleaseInfo(tag, false, published, url, null));
             return true;
         }
         catch (Exception ex)
         {
             _cnfLatestTag = null;
             _cnfLatestUrl = null;
+            _cnfLatestIsNewer = false;
             _cnfNote = CnfReadError("Could not read the CNF release page", ex);
             return false;
         }
@@ -228,9 +240,13 @@ public partial class MainWindow
         try
         {
             if (await (CnfIsCommunity ? CommunityFetchLatestAsync() : CnfFetchLatestAsync()))
+            {
+                _cnfLatestByRunner[CnfActive] = _cnfLatestTag;
+                _cnfHasUpdateByRunner[CnfActive] = _cnfLatestIsNewer;
                 _cnfNote = string.IsNullOrEmpty(CnfActiveTag) ? $"Latest release: {_cnfLatestTag}. Click Install to download it."
-                    : string.Equals(_cnfLatestTag, CnfActiveTag, StringComparison.OrdinalIgnoreCase) ? $"Up to date ({_cnfLatestTag})."
+                    : !_cnfLatestIsNewer || string.Equals(_cnfLatestTag, CnfActiveTag, StringComparison.OrdinalIgnoreCase) ? $"Up to date ({CnfActiveTag})."
                     : $"A new release is available ({CnfActiveTag} -> {_cnfLatestTag}). Click Install to update.";
+            }
         }
         finally
         {
@@ -271,6 +287,17 @@ public partial class MainWindow
         if (string.Equals(_config.CnfCommunityPlatform, val, StringComparison.OrdinalIgnoreCase)) return;
         _config.CnfCommunityPlatform = val;
         _configService.Save(_config);
+        if (CnfActive == CnfRunner.Community)
+        {
+            _cnfLatestTag = null;
+            _cnfLatestUrl = null;
+            _cnfLatestUpdateUrl = null;
+            _cnfLatestIsNewer = false;
+            _cnfNote = null;
+        }
+        _cnfLatestByRunner[CnfRunner.Community] = null;
+        _cnfHasUpdateByRunner[CnfRunner.Community] = false;
+        UpdateCnfState();
     }
 
     private void CnfCardAmd_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => CnfSelectRunner(CnfRunner.Amd);
@@ -297,8 +324,11 @@ public partial class MainWindow
         _cnfNote = null;
         _cnfLatestTag = null;
         _cnfLatestUrl = null;
+        _cnfLatestUpdateUrl = null;
+        _cnfLatestIsNewer = false;
         CnfDetailPanel.Visibility = Visibility.Visible;
         UpdateCnfCards();
+        SyncCnfPlatformBox();
         CnfHeaderDescription.Text = Localizer.T(runner switch
         {
             CnfRunner.Community => "Install downloads the nvidia-FULL or amd-FULL release from github.com/gamingwithhomie/larp, then runs configure.cmd in the log below. Play runs series-s.cmd or series-x.cmd.",
@@ -324,8 +354,10 @@ public partial class MainWindow
         _cnfLatestTag = null;
         _cnfLatestUrl = null;
         _cnfLatestUpdateUrl = null;
+        _cnfLatestIsNewer = false;
         CnfDetailPanel.Visibility = _cnfExpanded ? Visibility.Visible : Visibility.Collapsed;
         UpdateCnfCards();
+        SyncCnfPlatformBox();
         CnfHeaderDescription.Text = Localizer.T(runner switch
         {
             CnfRunner.Community => "Install downloads the nvidia-FULL or amd-FULL release from github.com/gamingwithhomie/larp, then runs configure.cmd in the log below. Play runs series-s.cmd or series-x.cmd.",
@@ -619,7 +651,7 @@ public partial class MainWindow
         // update that failed. Install old always takes the FULL zip.
         var tag = _cnfLatestTag!;
         var fullUrl = _cnfLatestUrl!;
-        if (CnfActive == CnfRunner.Community && _cnfLatestUpdateUrl != null && CommunityCanUpdate(CnfFolderPath))
+        if (CnfActive == CnfRunner.Community && _cnfLatestUpdateUrl != null && CommunityCanUpdate(CnfFolderPath, SelectedCommunityPlatform))
         {
             CnfLog($"Updating to {tag} with the UPDATE zip. The files it does not carry are kept.");
             if (await CnfInstallAsync(tag, _cnfLatestUpdateUrl)) return;
@@ -681,9 +713,9 @@ public partial class MainWindow
         stack.Children.Add(Txt("Only Install \"Update\" if you have a full build!", 13, "#FACC15"));
         foreach (var (tag, url, pre, baseLabel) in list)
         {
-            // The installed mark goes on the Windows FULL build of the installed tag only.
+            // The installed mark goes on the FULL build of the installed tag for the selected platform.
             var isInstalled = string.Equals(tag, CnfActiveTag, StringComparison.OrdinalIgnoreCase)
-                              && (baseLabel == tag || baseLabel == tag + " Windows FULL");
+                              && (baseLabel == tag || baseLabel.EndsWith(" FULL", StringComparison.Ordinal));
             var label = baseLabel + (pre ? "  (experimental)" : "") + (isInstalled ? "  (installed)" : "");
             var button = new Button
             {
@@ -781,6 +813,9 @@ public partial class MainWindow
             CnfActiveTag = tag;
             _configService.Save(_config);
             _cnfLatestTag = tag;
+            _cnfLatestIsNewer = false;
+            _cnfLatestByRunner[CnfActive] = tag;
+            _cnfHasUpdateByRunner[CnfActive] = false;
             _cnfNote = null;
             installed = true;
             CnfLog($"Installed CNF {tag} into {dir}.");
