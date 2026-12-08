@@ -1147,5 +1147,8 @@ Preparing the move... ||| Préparation du déplacement...
 Moving CNF-Larp: {0}% ({1} of {2}) ||| Déplacement de CNF-Larp : {0} % ({1} sur {2})
 Found automatically in the CNF-Larp folder: data\<TITLE_ID>\saves. The title ID is different on every computer, so the launcher looks it up for you. The folder cannot be changed here. ||| Trouvé automatiquement dans le dossier CNF-Larp : data\<TITLE_ID>\saves. L'ID du jeu est différent sur chaque ordinateur, le lanceur le cherche donc pour vous. Le dossier ne peut pas être modifié ici.
 The mods folder inside the CNF-Larp folder. The launcher creates it if it is missing. The folder cannot be changed here. ||| Le dossier des mods dans le dossier CNF-Larp. Le lanceur le crée s'il manque. Le dossier ne peut pas être modifié ici.
+Stable ||| Stable
+Prerelease ||| Pré-release
+Release channel for Install last and update checks. ||| Canal de version pour « Installer la dernière » et la vérification des mises à jour.
 """;
 }

@@ -1941,11 +1941,17 @@
                             </Popup>
                             <Button x:Name="CnfCheckButton" Style="{StaticResource SecondaryButton}" Content="Check for updates" Margin="0,0,10,0" Click="CnfCheck_Click"/>
                             <Button Style="{StaticResource SecondaryButton}" Content="GitHub" Margin="0,0,10,0" ToolTip="https://git.gtahub.st/recklessfish/CNF-Larp/" Click="CnfGitHub_Click"/>
-                            <ComboBox x:Name="CnfPlatformBox" Style="{StaticResource ModernComboBox}" Width="155" Visibility="Collapsed"
+                            <ComboBox x:Name="CnfPlatformBox" Style="{StaticResource ModernComboBox}" Width="155" Margin="0,0,10,0" Visibility="Collapsed"
                                       SelectionChanged="CnfPlatform_SelectionChanged">
                                 <ComboBoxItem Content="Windows-Nvidia"/>
                                 <ComboBoxItem Content="Windows-AMD"/>
                                 <ComboBoxItem Content="Linux"/>
+                            </ComboBox>
+                            <ComboBox x:Name="CnfChannelBox" Style="{StaticResource ModernComboBox}" Width="130" Visibility="Collapsed"
+                                      SelectedValuePath="Tag" ToolTip="Release channel for Install last and update checks."
+                                      SelectionChanged="CnfChannel_SelectionChanged">
+                                <ComboBoxItem Tag="Stable" Content="Stable"/>
+                                <ComboBoxItem Tag="Prerelease" Content="Prerelease"/>
                             </ComboBox>
                           </WrapPanel>
                           </StackPanel>

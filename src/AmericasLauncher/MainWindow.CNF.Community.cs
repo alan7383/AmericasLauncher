@@ -35,6 +35,17 @@ public partial class MainWindow
     /// <summary>Prefer the explicit Windows NVIDIA name. Only a manual AMD selection may use a Radeon build.</summary>
     private string SelectedCommunityPlatform => string.IsNullOrWhiteSpace(_config.CnfCommunityPlatform) ? "Windows-Nvidia" : _config.CnfCommunityPlatform;
 
+    /// <summary>Release channel for the active GitHub-backed CNF runner: "Stable" or "Prerelease".</summary>
+    private string SelectedCnfChannel => CnfActive switch
+    {
+        CnfRunner.Community => string.IsNullOrWhiteSpace(_config.CnfCommunityChannel) ? "Stable" : _config.CnfCommunityChannel,
+        CnfRunner.Amd => string.IsNullOrWhiteSpace(_config.CnfAmdChannel) ? "Stable" : _config.CnfAmdChannel,
+        _ => "Stable",
+    };
+
+    private bool CnfIncludePrereleases =>
+        string.Equals(SelectedCnfChannel, "Prerelease", StringComparison.OrdinalIgnoreCase);
+
     private static string CommunityFullUrl(JsonElement release, string platform = "Windows-Nvidia")
     {
         if (string.Equals(platform, "Linux", StringComparison.OrdinalIgnoreCase))
@@ -201,10 +212,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Finds the target release that has a downloadable zip and keeps its tag, download and update state.
-    /// Stable and fresh installs skip prereleases (unless no stable release has a zip). When the currently
-    /// installed tag is already a prerelease (e.g. an RC or Windows AMD test build), newer prereleases are
-    /// followed until a stable release reaches or passes them, and older stable releases are never offered.
+    /// Finds the target release that has a downloadable zip for the active platform and release channel
+    /// (Stable or Prerelease) and determines whether it is newer than the installed tag.
     /// </summary>
     private async Task<bool> CommunityFetchLatestAsync()
     {
@@ -236,7 +245,7 @@ public partial class MainWindow
                     if (url.Length > 0) downloadable.Add(info);
                 }
 
-                var selection = CnfReleaseSelector.SelectLatest(downloadable, CnfActiveTag, all);
+                var selection = CnfReleaseSelector.SelectLatest(downloadable, CnfActiveTag, all, CnfIncludePrereleases);
                 if (selection != null)
                 {
                     _cnfLatestTag = selection.Selected.Tag;

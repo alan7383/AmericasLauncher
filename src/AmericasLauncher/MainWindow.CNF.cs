@@ -37,6 +37,7 @@ public partial class MainWindow
     private bool _cnfBusy;
     private bool _cnfRunning;
     private bool _cnfConfiguring;
+    private bool _cnfSyncing;
     private string? _cnfNote;
     private string? _cnfLatestTag;
     private string? _cnfLatestUrl;
@@ -259,30 +260,51 @@ public partial class MainWindow
 
     private void CnfCardOriginal_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => CnfSelectRunner(CnfRunner.Original);
 
-    private void CnfCardCommunity_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        CnfSelectRunner(CnfRunner.Community);
-        SyncCnfPlatformBox();
-    }
+    private void CnfCardCommunity_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => CnfSelectRunner(CnfRunner.Community);
 
     private void SyncCnfPlatformBox()
     {
         if (CnfPlatformBox == null) return;
-        CnfPlatformBox.Visibility = CnfActive == CnfRunner.Community ? Visibility.Visible : Visibility.Collapsed;
-        var target = SelectedCommunityPlatform;
-        foreach (System.Windows.Controls.ComboBoxItem item in CnfPlatformBox.Items)
+        _cnfSyncing = true;
+        try
         {
-            if (string.Equals(item.Content?.ToString(), target, StringComparison.OrdinalIgnoreCase))
+            CnfPlatformBox.Visibility = CnfActive == CnfRunner.Community ? Visibility.Visible : Visibility.Collapsed;
+            var target = SelectedCommunityPlatform;
+            foreach (System.Windows.Controls.ComboBoxItem item in CnfPlatformBox.Items)
             {
-                CnfPlatformBox.SelectedItem = item;
-                break;
+                if (string.Equals(item.Content?.ToString(), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    CnfPlatformBox.SelectedItem = item;
+                    break;
+                }
             }
         }
+        finally { _cnfSyncing = false; }
+    }
+
+    private void SyncCnfChannelBox()
+    {
+        if (CnfChannelBox == null) return;
+        _cnfSyncing = true;
+        try
+        {
+            CnfChannelBox.Visibility = CnfIsCommunity ? Visibility.Visible : Visibility.Collapsed;
+            var target = SelectedCnfChannel;
+            foreach (System.Windows.Controls.ComboBoxItem item in CnfChannelBox.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    CnfChannelBox.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        finally { _cnfSyncing = false; }
     }
 
     private void CnfPlatform_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (CnfPlatformBox?.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
+        if (_cnfSyncing || CnfPlatformBox?.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
         var val = item.Content?.ToString() ?? "Windows-Nvidia";
         if (string.Equals(_config.CnfCommunityPlatform, val, StringComparison.OrdinalIgnoreCase)) return;
         _config.CnfCommunityPlatform = val;
@@ -297,6 +319,24 @@ public partial class MainWindow
         }
         _cnfLatestByRunner[CnfRunner.Community] = null;
         _cnfHasUpdateByRunner[CnfRunner.Community] = false;
+        UpdateCnfState();
+    }
+
+    private void CnfChannel_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_cnfSyncing || !CnfIsCommunity || CnfChannelBox?.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
+        var val = item.Tag?.ToString() ?? "Stable";
+        if (string.Equals(SelectedCnfChannel, val, StringComparison.OrdinalIgnoreCase)) return;
+        if (CnfActive == CnfRunner.Community) _config.CnfCommunityChannel = val;
+        else if (CnfActive == CnfRunner.Amd) _config.CnfAmdChannel = val;
+        _configService.Save(_config);
+        _cnfLatestTag = null;
+        _cnfLatestUrl = null;
+        _cnfLatestUpdateUrl = null;
+        _cnfLatestIsNewer = false;
+        _cnfNote = null;
+        _cnfLatestByRunner[CnfActive] = null;
+        _cnfHasUpdateByRunner[CnfActive] = false;
         UpdateCnfState();
     }
 
@@ -329,6 +369,7 @@ public partial class MainWindow
         CnfDetailPanel.Visibility = Visibility.Visible;
         UpdateCnfCards();
         SyncCnfPlatformBox();
+        SyncCnfChannelBox();
         CnfHeaderDescription.Text = Localizer.T(runner switch
         {
             CnfRunner.Community => "Install downloads the nvidia-FULL or amd-FULL release from github.com/gamingwithhomie/larp, then runs configure.cmd in the log below. Play runs series-s.cmd or series-x.cmd.",
@@ -358,6 +399,7 @@ public partial class MainWindow
         CnfDetailPanel.Visibility = _cnfExpanded ? Visibility.Visible : Visibility.Collapsed;
         UpdateCnfCards();
         SyncCnfPlatformBox();
+        SyncCnfChannelBox();
         CnfHeaderDescription.Text = Localizer.T(runner switch
         {
             CnfRunner.Community => "Install downloads the nvidia-FULL or amd-FULL release from github.com/gamingwithhomie/larp, then runs configure.cmd in the log below. Play runs series-s.cmd or series-x.cmd.",
@@ -646,12 +688,11 @@ public partial class MainWindow
             var found = CnfIsCommunity ? await CommunityFetchLatestAsync() : await CnfFetchLatestAsync();
             if (!found) { UpdateCnfState(); return; }
         }
-        // An installed Windows NVIDIA build of Community CNF-Larp takes the small UPDATE zip. A first install, another
-        // build, or a folder that misses the files the update does not carry, takes the FULL zip, and so does an
-        // update that failed. Install old always takes the FULL zip.
+        // Use the small UPDATE zip only for actual upgrades over a matching installed build; downgrades or channel
+        // switches take the FULL zip so files from a newer build are not left mixed with an older larp.exe.
         var tag = _cnfLatestTag!;
         var fullUrl = _cnfLatestUrl!;
-        if (CnfActive == CnfRunner.Community && _cnfLatestUpdateUrl != null && CommunityCanUpdate(CnfFolderPath, SelectedCommunityPlatform))
+        if (CnfActive == CnfRunner.Community && _cnfLatestIsNewer && _cnfLatestUpdateUrl != null && CommunityCanUpdate(CnfFolderPath, SelectedCommunityPlatform))
         {
             CnfLog($"Updating to {tag} with the UPDATE zip. The files it does not carry are kept.");
             if (await CnfInstallAsync(tag, _cnfLatestUpdateUrl)) return;

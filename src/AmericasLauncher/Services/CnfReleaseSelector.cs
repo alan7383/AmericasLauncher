@@ -38,7 +38,8 @@ public static partial class CnfReleaseSelector
     public static CnfReleaseSelection? SelectLatest(
         IReadOnlyList<CnfReleaseInfo> downloadableReleases,
         string? installedTag,
-        IReadOnlyList<CnfReleaseInfo>? allReleases = null)
+        IReadOnlyList<CnfReleaseInfo>? allReleases = null,
+        bool includePrereleases = false)
     {
         if (downloadableReleases.Count == 0) return null;
 
@@ -47,10 +48,6 @@ public static partial class CnfReleaseSelector
         var installedRelease = string.IsNullOrEmpty(installed)
             ? null
             : lookup.FirstOrDefault(r => string.Equals(r.Tag, installed, StringComparison.OrdinalIgnoreCase));
-
-        var installedIsPre = !string.IsNullOrEmpty(installed)
-            && !string.Equals(installed, "manual", StringComparison.OrdinalIgnoreCase)
-            && (installedRelease?.IsPrerelease ?? HasPrereleaseSuffix(installed));
 
         CnfReleaseInfo? bestStable = null;
         CnfReleaseInfo? bestAny = null;
@@ -65,15 +62,15 @@ public static partial class CnfReleaseSelector
         if (bestAny == null) return null;
 
         CnfReleaseInfo chosen;
-        if (!installedIsPre)
+        if (!includePrereleases)
         {
-            // Stable or fresh install: take the newest stable release; fall back to prereleases only when no stable zip exists.
+            // Stable channel: take the newest stable release; fall back to prereleases only when no stable zip exists.
             chosen = bestStable ?? bestAny;
         }
         else
         {
-            // Already on a prerelease: graduate to stable once a stable release reaches or passes the newest prerelease;
-            // otherwise follow newer prereleases instead of offering an older stable build.
+            // Prerelease channel: graduate to stable once a stable release reaches or passes the newest prerelease;
+            // otherwise follow the newest prerelease.
             chosen = bestStable != null && CompareReleases(bestStable, bestAny) >= 0
                 ? bestStable
                 : bestAny;

@@ -1143,5 +1143,8 @@ Found automatically in the CNF-Larp folder: data\<TITLE_ID>\saves. The title ID 
 The mods folder inside the CNF-Larp folder. The launcher creates it if it is missing. The folder cannot be changed here. ||| پوشهٔ مادها داخل پوشهٔ CNF-Larp. اگر نباشد لانچر آن را می‌سازد. پوشه را اینجا نمی‌توان تغییر داد.
 Export/Import ▾ ||| برون‌بری / درون‌ریزی ▾
 Export a save from this PC into a local zip, or import one back. ||| یک ذخیرهٔ بازی را از این رایانه به یک فایل ZIP محلی صادر کنید یا دوباره از یک فایل ZIP وارد کنید.
+Stable ||| پایدار
+Prerelease ||| پیش‌انتشار
+Release channel for Install last and update checks. ||| کانال انتشار برای «نصب آخرین نسخه» و بررسی به‌روزرسانی‌ها.
 """;
 }

@@ -163,18 +163,26 @@ var nvidiaReleases = new[]
     Rel("v1.2.4",      false, "2026-12-07T17:31:00Z"),
     Rel("v1.2.3",      false, "2026-12-07T04:27:31Z"),
 };
-var freshNvidia = CnfReleaseSelector.SelectLatest(nvidiaReleases, "")!;
-Check(freshNvidia.Selected.Tag == "v1.2.4" && !freshNvidia.IsUpdateAvailable, "Fresh NVIDIA install picks newest stable release");
-var stableNvidia = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.4")!;
-Check(stableNvidia.Selected.Tag == "v1.2.4" && !stableNvidia.IsUpdateAvailable, "Stable NVIDIA install stays on stable and skips prereleases");
-var rc2Nvidia = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.6-rc.2")!;
-Check(rc2Nvidia.Selected.Tag == "v1.2.6-rc.2" && !rc2Nvidia.IsUpdateAvailable, "Installed v1.2.6-rc.2 is not offered older stable v1.2.4 as an update");
-var rc1Nvidia = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.6-rc.1")!;
-Check(rc1Nvidia.Selected.Tag == "v1.2.6-rc.2" && rc1Nvidia.IsUpdateAvailable, "Installed v1.2.6-rc.1 is offered newer prerelease v1.2.6-rc.2");
-var v125Pre = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.5")!;
-Check(v125Pre.Selected.Tag == "v1.2.6-rc.2" && v125Pre.IsUpdateAvailable, "GitHub-flagged prerelease without suffix follows newer prereleases");
-var graduated = CnfReleaseSelector.SelectLatest([Rel("v1.2.6", false, "2026-12-09T10:00:00Z"), .. nvidiaReleases], "v1.2.6-rc.2")!;
-Check(graduated.Selected.Tag == "v1.2.6" && graduated.IsUpdateAvailable, "Final stable v1.2.6 beats its own v1.2.6-rc.2 prerelease");
+var freshNvidia = CnfReleaseSelector.SelectLatest(nvidiaReleases, "", includePrereleases: false)!;
+Check(freshNvidia.Selected.Tag == "v1.2.4" && !freshNvidia.IsUpdateAvailable, "Fresh NVIDIA install on Stable channel picks newest stable release");
+var freshNvidiaPre = CnfReleaseSelector.SelectLatest(nvidiaReleases, "", includePrereleases: true)!;
+Check(freshNvidiaPre.Selected.Tag == "v1.2.6-rc.2" && !freshNvidiaPre.IsUpdateAvailable, "Fresh NVIDIA install on Prerelease channel picks newest prerelease");
+var stableNvidia = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.4", includePrereleases: false)!;
+Check(stableNvidia.Selected.Tag == "v1.2.4" && !stableNvidia.IsUpdateAvailable, "Stable channel stays on stable and skips prereleases");
+var stableOptInPre = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.4", includePrereleases: true)!;
+Check(stableOptInPre.Selected.Tag == "v1.2.6-rc.2" && stableOptInPre.IsUpdateAvailable, "Switching to Prerelease channel from v1.2.4 offers v1.2.6-rc.2");
+var rc2OnStable = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.6-rc.2", includePrereleases: false)!;
+Check(rc2OnStable.Selected.Tag == "v1.2.4" && !rc2OnStable.IsUpdateAvailable, "Installed v1.2.6-rc.2 on Stable channel is never offered older stable v1.2.4 as an update");
+var rc2OnPre = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.6-rc.2", includePrereleases: true)!;
+Check(rc2OnPre.Selected.Tag == "v1.2.6-rc.2" && !rc2OnPre.IsUpdateAvailable, "Installed v1.2.6-rc.2 on Prerelease channel is up to date");
+var rc1OnPre = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.6-rc.1", includePrereleases: true)!;
+Check(rc1OnPre.Selected.Tag == "v1.2.6-rc.2" && rc1OnPre.IsUpdateAvailable, "Installed v1.2.6-rc.1 on Prerelease channel is offered newer v1.2.6-rc.2");
+var v125Pre = CnfReleaseSelector.SelectLatest(nvidiaReleases, "v1.2.5", includePrereleases: true)!;
+Check(v125Pre.Selected.Tag == "v1.2.6-rc.2" && v125Pre.IsUpdateAvailable, "GitHub-flagged prerelease without suffix follows newer prereleases on Prerelease channel");
+var graduatedStable = CnfReleaseSelector.SelectLatest([Rel("v1.2.6", false, "2026-12-09T10:00:00Z"), .. nvidiaReleases], "v1.2.6-rc.2", includePrereleases: false)!;
+Check(graduatedStable.Selected.Tag == "v1.2.6" && graduatedStable.IsUpdateAvailable, "Final stable v1.2.6 upgrades v1.2.6-rc.2 on Stable channel");
+var graduatedPre = CnfReleaseSelector.SelectLatest([Rel("v1.2.6", false, "2026-12-09T10:00:00Z"), .. nvidiaReleases], "v1.2.6-rc.2", includePrereleases: true)!;
+Check(graduatedPre.Selected.Tag == "v1.2.6" && graduatedPre.IsUpdateAvailable, "Final stable v1.2.6 also graduates v1.2.6-rc.2 on Prerelease channel");
 Check(!CnfReleaseSelector.IsUpdateAvailable("v1.2.6-rc.2", Rel("v1.2.4", false, "2026-12-07T17:31:00Z")), "Direct downgrade check rejects v1.2.4 over v1.2.6-rc.2");
 
 var amdCommunityReleases = new[]
@@ -185,11 +193,13 @@ var amdCommunityReleases = new[]
     Rel("v1.2.3-amd",   true,  "2026-12-07T06:40:59Z"),
     Rel("v1.2.1",       false, "2026-12-07T01:32:32Z"),
 };
-var amd124 = CnfReleaseSelector.SelectLatest(amdCommunityReleases, "v1.2.4-amd")!;
-Check(amd124.Selected.Tag == "v1.2.4-amd" && !amd124.IsUpdateAvailable, "Installed Windows-AMD v1.2.4-amd is not offered older stable v1.2.1");
-var amd123 = CnfReleaseSelector.SelectLatest(amdCommunityReleases, "v1.2.3-amd.2")!;
-Check(amd123.Selected.Tag == "v1.2.4-amd" && amd123.IsUpdateAvailable, "Installed Windows-AMD v1.2.3-amd.2 is offered newer v1.2.4-amd");
-var amd123Base = CnfReleaseSelector.SelectLatest(amdCommunityReleases.Skip(1).ToArray(), "v1.2.3-amd")!;
+var amd124Stable = CnfReleaseSelector.SelectLatest(amdCommunityReleases, "v1.2.4-amd", includePrereleases: false)!;
+Check(amd124Stable.Selected.Tag == "v1.2.1" && !amd124Stable.IsUpdateAvailable, "Installed Windows-AMD v1.2.4-amd on Stable channel is not offered older stable v1.2.1");
+var amd124Pre = CnfReleaseSelector.SelectLatest(amdCommunityReleases, "v1.2.4-amd", includePrereleases: true)!;
+Check(amd124Pre.Selected.Tag == "v1.2.4-amd" && !amd124Pre.IsUpdateAvailable, "Installed Windows-AMD v1.2.4-amd on Prerelease channel is up to date");
+var amd123Pre = CnfReleaseSelector.SelectLatest(amdCommunityReleases, "v1.2.3-amd.2", includePrereleases: true)!;
+Check(amd123Pre.Selected.Tag == "v1.2.4-amd" && amd123Pre.IsUpdateAvailable, "Installed Windows-AMD v1.2.3-amd.2 on Prerelease channel is offered newer v1.2.4-amd");
+var amd123Base = CnfReleaseSelector.SelectLatest(amdCommunityReleases.Skip(1).ToArray(), "v1.2.3-amd", includePrereleases: true)!;
 Check(amd123Base.Selected.Tag == "v1.2.3-amd.2" && amd123Base.IsUpdateAvailable, "Revision suffix v1.2.3-amd.2 is newer than v1.2.3-amd");
 
 var larpAmdReleases = new[]
@@ -199,9 +209,9 @@ var larpAmdReleases = new[]
     Rel("v2026.12.06-amd-4.5.1",  false, "2026-12-06T22:13:37Z"),
     Rel("v2026.12.06-amd-4.3-test1", true, "2026-12-06T02:21:43Z"),
 };
-var larpAmdCurrent = CnfReleaseSelector.SelectLatest(larpAmdReleases, "amd-4.6.1")!;
+var larpAmdCurrent = CnfReleaseSelector.SelectLatest(larpAmdReleases, "amd-4.6.1", includePrereleases: false)!;
 Check(larpAmdCurrent.Selected.Tag == "amd-4.6.1" && !larpAmdCurrent.IsUpdateAvailable, "Larp-AMD amd-4.6.1 is up to date");
-var larpAmdLegacy = CnfReleaseSelector.SelectLatest(larpAmdReleases, "v2026.12.06-amd-4.5.1")!;
+var larpAmdLegacy = CnfReleaseSelector.SelectLatest(larpAmdReleases, "v2026.12.06-amd-4.5.1", includePrereleases: false)!;
 Check(larpAmdLegacy.Selected.Tag == "amd-4.6.1" && larpAmdLegacy.IsUpdateAvailable, "Legacy date-prefixed Larp-AMD upgrades to amd-4.6.1 via publish date");
 
 Console.WriteLine("CNF settings checks passed.");
