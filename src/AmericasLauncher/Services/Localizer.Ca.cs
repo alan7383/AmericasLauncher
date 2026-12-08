@@ -1145,5 +1145,8 @@ Wait until the CNF runner has finished, then delete it. ||| Espera que l’execu
 A folder named CNF-Larp already exists in {0}. Rename or move it first. ||| Ja hi ha una carpeta anomenada CNF-Larp a {0}. Primer canvia-li el nom o mou-la.
 CNF-Larp was copied to {0}, and CNF now uses that folder. {1} ||| S’ha copiat CNF-Larp a {0}. CNF ara fa servir aquesta carpeta. {1}
 Delete {0}? Its whole folder is removed, including everything saved in it. ||| Vols eliminar {0}? Se suprimiran la carpeta sencera i tot el que conté.
+Stable ||| Estable
+Prerelease ||| Preliminar
+Release channel for Install last and update checks. ||| Canal de versió per a «Instal·lar l'última» i la comprovació d'actualitzacions.
 """;
 }

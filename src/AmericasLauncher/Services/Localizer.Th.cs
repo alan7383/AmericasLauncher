@@ -1138,5 +1138,8 @@ Found automatically in the CNF-Larp-AMD folder: data\<TITLE_ID>\saves. The title
 •  Larpcity (Community) ||| •  Larpcity (Community)
 •  Original CNF ||| •  Original CNF
 •  Larp-AMD ||| •  Larp-AMD
+Stable ||| เสถียร
+Prerelease ||| เวอร์ชันทดสอบ
+Release channel for Install last and update checks. ||| ช่องทางเวอร์ชันสำหรับ «ติดตั้งเวอร์ชันล่าสุด» และการตรวจสอบอัปเดต
 """;
 }

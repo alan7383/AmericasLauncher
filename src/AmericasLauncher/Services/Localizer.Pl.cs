@@ -1147,5 +1147,8 @@ Could not rename the folder to CNF-Larp: {0} ||| Nie udało się zmienić nazwy 
 A folder named CNF-Larp already exists in {0}. Rename or move it first. ||| W {0} istnieje już folder o nazwie CNF-Larp. Najpierw zmień jego nazwę lub go przenieś.
 A folder named {0} already exists in {1}. Pick another place. ||| W {1} istnieje już folder o nazwie {0}. Wybierz inne miejsce.
 CNF-Larp was copied to {0}, and CNF now uses that folder. {1} ||| Skopiowano CNF-Larp do {0} i CNF korzysta teraz z tego folderu. {1}
+Stable ||| Stabilny
+Prerelease ||| Wersje próbne
+Release channel for Install last and update checks. ||| Kanał wydań dla opcji „Zainstaluj najnowszą” i sprawdzania aktualizacji.
 """;
 }

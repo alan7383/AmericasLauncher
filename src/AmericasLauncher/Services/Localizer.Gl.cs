@@ -1145,5 +1145,8 @@ Wait until the CNF runner has finished, then delete it. ||| Agarda a que o execu
 A folder named CNF-Larp already exists in {0}. Rename or move it first. ||| Xa hai un cartafol chamado CNF-Larp en {0}. Primeiro cámbialle o nome ou móveo.
 CNF-Larp was copied to {0}, and CNF now uses that folder. {1} ||| Copiouse CNF-Larp en {0}. CNF agora usa ese cartafol. {1}
 Delete {0}? Its whole folder is removed, including everything saved in it. ||| Queres eliminar {0}? Eliminarase todo o cartafol co seu contido.
+Stable ||| Estable
+Prerelease ||| Preliminar
+Release channel for Install last and update checks. ||| Canle de versión para «Instalar a última» e a comprobación de actualizacións.
 """;
 }
